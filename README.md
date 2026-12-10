@@ -74,8 +74,8 @@ The app checks for a newer version when it starts (and with **Check for updates*
 **Set up once**
 
 1. Make a **public** GitHub repository and put these files in it: `aqua_app.py`, `aqua_tool.py`, `updater.py`, `requirements.txt`, `example-config.json`, `README.md` and the folder `.github/workflows/release.yml`.
-2. Release a version: `git tag v1.0.1` then `git push origin v1.0.1`. GitHub Actions builds `FROST Aqua.exe` on Windows and attaches it to a Release (Actions tab shows progress, about 3 to 5 minutes). The build writes the version number and your repository name into the app.
-3. Give the first exe from that Release to users. From then on, every new tag updates them automatically.
+2. Release a version: on GitHub open **Releases → Draft a new release**, type a new tag such as `v1.0.1`, add notes, and press **Publish release**. GitHub Actions builds `FROST Aqua.exe` on Windows and attaches it to a Release (Actions tab shows progress, about 3 to 5 minutes). The build writes the version number and your repository name into the app.
+3. Give the first exe from that Release to users. From then on, every new release updates them automatically. Use a higher version number each time.
 
 **Links (Updates tab, configurable)**
 

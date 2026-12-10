@@ -1,11 +1,11 @@
-# Builds "FROST Aqua.exe" and publishes it as a GitHub Release.
-# Trigger: push a tag like v1.1.0   (git tag v1.1.0 && git push origin v1.1.0)
+# Builds "FROST Aqua.exe" and attaches it to a GitHub Release.
+# Trigger: publish a release on GitHub (Releases > Draft a new release > new tag like v1.1.0 > Publish).
 # The app checks the latest release on start and updates itself.
 name: Release FROST Aqua app
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ jobs:
       - name: Stamp version and update repo into the app
         shell: pwsh
         run: |
-          $v = "${{ github.ref_name }}".TrimStart("v")
+          $v = "${{ github.event.release.tag_name }}".TrimStart("v")
           $repo = "${{ github.repository }}"
           $src = Get-Content aqua_app.py -Raw
           $src = $src -replace '(?m)^APP_VERSION = ".*"', "APP_VERSION = `"$v`""
@@ -40,5 +40,5 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name }}
           files: dist/*.exe
-          generate_release_notes: true
