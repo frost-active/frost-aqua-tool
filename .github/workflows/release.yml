@@ -1,0 +1,44 @@
+# Builds "FROST Aqua.exe" and publishes it as a GitHub Release.
+# Trigger: push a tag like v1.1.0   (git tag v1.1.0 && git push origin v1.1.0)
+# The app checks the latest release on start and updates itself.
+name: Release FROST Aqua app
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Stamp version and update repo into the app
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          $repo = "${{ github.repository }}"
+          $src = Get-Content aqua_app.py -Raw
+          $src = $src -replace '(?m)^APP_VERSION = ".*"', "APP_VERSION = `"$v`""
+          $src = $src -replace '(?m)^UPDATE_REPO = ".*"', "UPDATE_REPO = `"$repo`""
+          [IO.File]::WriteAllText("aqua_app.py", $src)
+          Select-String -Path aqua_app.py -Pattern '^(APP_VERSION|UPDATE_REPO) ='
+
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name "FROST Aqua" --collect-all bleak --collect-submodules winrt aqua_app.py
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.exe
+          generate_release_notes: true
