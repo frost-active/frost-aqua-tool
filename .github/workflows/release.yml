@@ -26,7 +26,7 @@ jobs:
       - name: Stamp version and update repo into the app
         shell: pwsh
         run: |
-          $v = "${{ github.event.release.tag_name }}".TrimStart("v")
+          $v = "${{ github.event.release.tag_name }}".TrimStart([char[]]"vV.")
           $repo = "${{ github.repository }}"
           $src = Get-Content aqua_app.py -Raw
           $src = $src -replace '(?m)^APP_VERSION = ".*"', "APP_VERSION = `"$v`""
