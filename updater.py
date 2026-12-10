@@ -121,26 +121,40 @@ def download(url, size=0, progress=None):
 
 
 def install_and_restart(new_exe):
-    """Windows: a small batch file waits for this app to exit, replaces the .exe and starts it again.
-    The caller must exit the app right after this returns."""
+    """Windows: a hidden batch file waits for this app to exit, copies the new .exe over the old one
+    and starts it. The caller must exit the app right after this returns.
+    Log: %TEMP%\\frost-aqua-update.log"""
     target = sys.executable
-    pid = os.getpid()
-    bat = os.path.join(tempfile.gettempdir(), "frost-aqua-update.bat")
-    with open(bat, "w", encoding="mbcs" if os.name == "nt" else "utf-8") as f:
-        f.write(f"""@echo off
-:wait
-tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul && (timeout /t 1 /nobreak >nul & goto wait)
+    pids = [os.getpid()]
+    if getattr(sys, "_MEIPASS", None) and hasattr(os, "getppid"):
+        pids.append(os.getppid())   # PyInstaller one-file: the bootloader parent keeps the .exe open
+    tmp = tempfile.gettempdir()
+    bat = os.path.join(tmp, "frost-aqua-update.bat")
+    log = os.path.join(tmp, "frost-aqua-update.log")
+    # 'ping' is used as the delay because 'timeout' fails without a console window
+    waits = "\n".join(f':wait{i}\r\ntasklist /FI "PID eq {p}" 2>nul | find "{p}" >nul && (ping -n 2 127.0.0.1 >nul & goto wait{i})'
+                      for i, p in enumerate(pids))
+    script = f"""@echo off
+echo %date% %time% update from "{new_exe}" to "{target}" > "{log}"
+{waits}
+echo app closed >> "{log}"
 set n=0
 :retry
-move /y "{new_exe}" "{target}" >nul 2>&1 && goto start
+copy /y "{new_exe}" "{target}" >nul 2>>"{log}" && goto ok
 set /a n+=1
-if %n% lss 10 (timeout /t 1 /nobreak >nul & goto retry)
-echo Could not replace "{target}". The new version is at "{new_exe}".
-pause
-goto :eof
-:start
+echo copy failed %n% >> "{log}"
+if %n% lss 30 (ping -n 2 127.0.0.1 >nul & goto retry)
+echo could not replace the old file, starting the new version from the temp folder >> "{log}"
+start "" "{new_exe}"
+goto end
+:ok
+del "{new_exe}" >nul 2>&1
+echo updated, starting >> "{log}"
 start "" "{target}"
-del "%~f0"
-""")
-    flags = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
-    subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True)
+:end
+(goto) 2>nul & del "%~f0"
+"""
+    with open(bat, "w", encoding="mbcs" if os.name == "nt" else "utf-8", newline="\r\n") as f:
+        f.write(script.replace("\r\n", "\n"))
+    flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True, cwd=tmp)
