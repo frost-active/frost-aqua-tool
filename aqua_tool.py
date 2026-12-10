@@ -217,6 +217,9 @@ class Aqua:
         cmd = {"cmd": "ack", "id": rid} if rid else {"cmd": "ack"}
         return await self.request(cmd, lambda m: m.get("schema") == "frost-aqua-status/1" or m.get("ok") is False)
 
+    async def identify(self, led):
+        return await self.request({"cmd": "identify", "led": led}, lambda m: "ok" in m)
+
     async def goal_reset(self):
         return await self.request({"cmd": "goal_reset"}, lambda m: "ok" in m)
 
@@ -254,6 +257,9 @@ def show_config(c):
     print(f"\n{C['b']}Config{C['x']}  brightness {c['brightness']}  colours {c['colors']}  tz {c['tz_offset_min']} min")
     print(f"  ack: edge {c['ack']['edge']}, sensor LOW = present: {c['ack']['ir_active_low']}, "
           f"debounce {c['ack']['debounce_ms']} ms, clears {c['ack']['clears']}")
+    if c.get("led_map"):
+        names = ["drop", "bell", "bottle", "trophy"]
+        print("  LED order on the chain: " + ", ".join(f"{n} = {p + 1}" for n, p in zip(names, c["led_map"])))
     if c.get("goal"):
         gl, dk, cl = c["goal"], c["dock"], c["clean"]
         print(f"  goal: {'on' if gl['enabled'] else 'off'}, {gl['count']} drinks a day, rainbow for {gl['celebrate_s']} s on LED {gl['led']}")
@@ -412,6 +418,23 @@ async def edit_goal(dev):
     print(f"{C['g']}Saved.{C['x']}")
 
 
+async def edit_led_map(dev):
+    cfg = await dev.config()
+    if "led_map" not in cfg:
+        print(f"{C['r']}This firmware has no LED order setting (needs 0.3.1 or later).{C['x']}"); return
+    print(f"\n{C['b']}LED order{C['x']}  Position of each symbol on the LED chain, 1-4. Each LED flashes white so you can check.")
+    new = []
+    for i, name in enumerate(["Drop", "Bell", "Bottle", "Trophy"]):
+        await dev.identify(i)
+        new.append(await ask_int(f"{name} is LED", cfg["led_map"][i] + 1, 1, 4) - 1)
+    if sorted(new) != [0, 1, 2, 3]:
+        print(f"{C['r']}Each position 1-4 must be used once. Nothing changed.{C['x']}"); return
+    await dev.apply({"led_map": new})
+    for i in range(4):
+        await dev.identify(i); await asyncio.sleep(1.2)
+    print(f"{C['g']}Saved. Each symbol flashed in turn: drop, bell, bottle, trophy.{C['x']}")
+
+
 async def play_sounds(dev):
     while True:
         snd = (await ask(f"Play which sound ({', '.join(SOUNDS[1:])}), Enter to go back", "")).lower()
@@ -565,6 +588,15 @@ async def run_test(dev, with_escalation=False, with_ir=False, on_result=None, on
     s = await dev.ack()
     T.check("'all' clears every active reminder", all(state_of(s, x)["state"] == "off" for x in ("drink", "bell")))
 
+    if "led_map" in saved:
+        rep = await dev.request({"schema": SCHEMA, "led_map": [0, 0, 1, 2]}, lambda m: "ok" in m)
+        T.check("Rejects an LED order with a repeated position", rep["ok"] is False, rep.get("error", ""))
+        await dev.apply({"led_map": [0, 1, 2, 3]})
+        c = await dev.config()
+        T.check("LED order saved", c["led_map"] == [0, 1, 2, 3])
+        rep = await dev.identify(0)
+        T.check("Flash LED command accepted", rep.get("ok") is True)
+
     if has_goal:
         rep = await dev.request({"schema": SCHEMA, "goal": {"count": 0}}, lambda m: "ok" in m)
         T.check("Rejects goal count 0", rep["ok"] is False, rep.get("error", ""))
@@ -605,7 +637,7 @@ async def run_test(dev, with_escalation=False, with_ir=False, on_result=None, on
 
     # restore the original configuration
     restore = json.loads(json.dumps({k: saved[k] for k in ("brightness", "colors", "ack", "tz_offset_min", "reminders", "sound",
-                                                          "goal", "dock", "clean") if k in saved}))
+                                                          "goal", "dock", "clean", "led_map") if k in saved}))
     if "sound" in restore and "quiet" not in restore["sound"]:
         restore["sound"]["quiet"] = False
     for r in restore["reminders"]:
@@ -614,7 +646,7 @@ async def run_test(dev, with_escalation=False, with_ir=False, on_result=None, on
     await dev.apply(restore)
     c = await dev.config()
     same = c["reminders"] == saved["reminders"] and c["ack"] == saved["ack"] and c.get("sound") == saved.get("sound") \
-        and all(c.get(k) == saved.get(k) for k in ("goal", "dock", "clean"))
+        and all(c.get(k) == saved.get(k) for k in ("goal", "dock", "clean", "led_map"))
     if not same:
         print("    now:  ", json.dumps(c["reminders"]), json.dumps(c["ack"]))
         print("    saved:", json.dumps(saved["reminders"]), json.dumps(saved["ack"]))
@@ -649,6 +681,7 @@ MENU = """
  15  Show raw traffic on/off      16  Factory reset
  17  Sound settings         18  Play sounds
  19  Daily goal, dock LED, clean   20  Preview trophy rainbow
+ 21  LED order (which LED is which symbol)
   0  Quit"""
 
 
@@ -684,6 +717,7 @@ async def menu(dev, conn):
             elif choice == "18": await play_sounds(dev)
             elif choice == "19": await edit_goal(dev)
             elif choice == "20": print(await dev.celebrate())
+            elif choice == "21": await edit_led_map(dev)
             elif choice == "0": return
         except (TimeoutError, asyncio.TimeoutError) as e:
             print(f"{C['r']}No answer from the device ({e}). Check the connection.{C['x']}")

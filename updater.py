@@ -47,7 +47,7 @@ def check(check_url, build_url, current, timeout=6):
     build_url, if set, is the .exe download link and wins over any link found above.
     """
     if not check_url:
-        raise RuntimeError("Version check link is not set (Updates tab).")
+        raise RuntimeError("Version check link is not set (Settings tab).")
     req = urllib.request.Request(check_url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         text = r.read().decode("utf-8", "replace").strip()

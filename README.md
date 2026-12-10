@@ -34,11 +34,12 @@ Keep `aqua_app.py` next to `aqua_tool.py`. Tkinter comes with the python.org Win
 
 1. Pick a COM port (COM8 is chosen if present), or press **Scan BLE** and pick the Aqua. Press **Connect**. The PC clock is sent to the device.
 2. **Reminders** tab: edit each reminder (enabled, label, repeat interval with optional time window, or daily times, yellow/red delays, LED). Press **Save to device**, or **Trigger now** to try it.
-3. **LEDs and acknowledge** tab: brightness, the three colours, IR edge, what one acknowledge clears, sensor polarity, debounce. Also send/save a JSON config file and factory reset.
+3. **LEDs and acknowledge** tab: brightness, the three colours, IR edge, what one acknowledge clears, sensor polarity, debounce. LED order (which LED on the chain is each symbol, with Flash buttons).
 4. **Test** tab: quick test (about 10 s) or full test (needs you to lift the bottle, about 2.5 min).
 5. **Trophy and bottle** tab: daily drink goal for the trophy (with Preview and Reset count), dock colours for the bottle LED, the purple clean colour and how long the bottle must be off the dock to count as cleaned.
 6. **Sound** tab: sound on/off, volume, quiet hours, repeat while red, acknowledge chirp, and a button for every sound. Each reminder also has its own sound and a Play button.
 7. **Log** tab: every JSON line from the device, and a box to send raw JSON.
+8. **Settings** tab: send/save a JSON config file, factory reset, and the app update links.
 
 The left panel shows a live copy of the four LEDs and each reminder's state, refreshed every 3 s.
 Only one program can use COM8 at a time, so close the IDF monitor first.
@@ -75,9 +76,9 @@ The app checks for a newer version when it starts (and with **Check for updates*
 
 1. Make a **public** GitHub repository and put these files in it: `aqua_app.py`, `aqua_tool.py`, `updater.py`, `requirements.txt`, `example-config.json`, `README.md` and the folder `.github/workflows/release.yml`.
 2. Release a version: on GitHub open **Releases → Draft a new release**, type a new tag such as `v1.0.1`, add notes, and press **Publish release**. GitHub Actions builds `FROST Aqua.exe` on Windows and attaches it to a Release (Actions tab shows progress, about 3 to 5 minutes). The build writes the version number and your repository name into the app.
-3. Give the first exe from that Release to users. From then on, every new release updates them automatically. Use a higher version number each time.
+3. Give the first exe from that Release to users. From then on, every new tag updates them automatically.
 
-**Links (Updates tab, configurable)**
+**Links (Settings tab, configurable)**
 
 - *Version check link*: default `https://api.github.com/repos/<owner>/<repo>/releases/latest`. It can also be any link that returns `{"version": "1.1.0", "url": "<exe link>", "notes": "..."}` or plain text `1.1.0`.
 - *Build (download) link*: optional. Empty uses the `.exe` attached to the GitHub Release. `{version}` is replaced by the new version number.

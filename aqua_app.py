@@ -308,7 +308,7 @@ class App:
         self.poll_job = None
         self.ble_found = []
         root.title("FROST Aqua")
-        root.geometry("1120x760")
+        root.geometry("1240x780")
         root.minsize(980, 680)
         root.configure(bg=BG)
         self.styles()
@@ -445,7 +445,7 @@ class App:
         # log tab
         tab_l = ttk.Frame(self.nb, padding=10)
         self.nb.add(tab_l, text="Log")
-        self.nb.add(tab_u, text="Updates")
+        self.nb.add(tab_u, text="Settings")
         self.log = tk.Text(tab_l, font=(MONO, 9), bg="#0B1620", fg="#CFE3F0", insertbackground="#CFE3F0",
                            relief="flat", wrap="word")
         self.log.pack(fill="both", expand=True)
@@ -498,13 +498,21 @@ class App:
         b = ttk.Frame(card, style="Card.TFrame"); b.grid(row=11, column=0, columnspan=4, sticky="w", pady=(14, 0))
         ttk.Button(b, text="Save to device", style="Accent.TButton", command=self.save_general).pack(side="left")
 
-        files = ttk.Frame(parent, style="Card.TFrame", padding=16)
-        files.pack(fill="x", pady=12)
-        ttk.Label(files, text="Configuration file", style="CardTitle.TLabel").pack(anchor="w", pady=(0, 8))
-        fb = ttk.Frame(files, style="Card.TFrame"); fb.pack(anchor="w")
-        ttk.Button(fb, text="Send JSON file to device", command=self.load_file).pack(side="left")
-        ttk.Button(fb, text="Save device config to file", command=self.save_file).pack(side="left", padx=8)
-        ttk.Button(fb, text="Factory reset", command=self.factory_reset).pack(side="left", padx=(24, 0))
+        lm = ttk.Frame(parent, style="Card.TFrame", padding=16)
+        lm.pack(fill="x", pady=(12, 0))
+        ttk.Label(lm, text="LED order", style="CardTitle.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
+        ttk.Label(lm, text="Which LED on the chain sits behind each symbol. Press Flash to check: that symbol should blink white.",
+                  style="Hint.TLabel", wraplength=640).grid(row=1, column=0, columnspan=8, sticky="w", pady=(2, 8))
+        self.lm = [tk.StringVar(value=str(v + 1)) for v in (3, 2, 0, 1)]
+        for i, name in enumerate(["Drop", "Bell", "Bottle", "Trophy"]):
+            ttk.Label(lm, text=name, style="Field.TLabel").grid(row=2, column=i * 2, sticky="e", padx=(0 if i == 0 else 18, 4))
+            f = ttk.Frame(lm, style="Card.TFrame"); f.grid(row=2, column=i * 2 + 1, sticky="w")
+            ttk.Combobox(f, textvariable=self.lm[i], values=["1", "2", "3", "4"], width=3, state="readonly").pack(side="left")
+            ttk.Button(f, text="Flash", width=6, command=lambda n=i: self.cmd_identify(n)).pack(side="left", padx=4)
+        self.lm_note = ttk.Label(lm, text="", style="Hint.TLabel")
+        self.lm_note.grid(row=3, column=0, columnspan=8, sticky="w", pady=(6, 0))
+        ttk.Button(lm, text="Save LED order", style="Accent.TButton", command=self.save_led_map).grid(row=4, column=0, columnspan=3, sticky="w", pady=(10, 0))
+
 
     def build_goal(self, parent):
         self.d = {"goal_on": tk.BooleanVar(value=True), "count": tk.IntVar(value=8), "celebrate": tk.IntVar(value=30),
@@ -602,6 +610,14 @@ class App:
             self.w.run(self.dev.ack(rid), lambda _r: self.say(f"{REM_TITLE[rid]} acknowledged."), self.fail)
 
     def build_updates(self, parent):
+        files = ttk.Frame(parent, style="Card.TFrame", padding=16)
+        files.pack(fill="x", pady=(0, 12))
+        ttk.Label(files, text="Device configuration file", style="CardTitle.TLabel").pack(anchor="w", pady=(0, 8))
+        fb = ttk.Frame(files, style="Card.TFrame"); fb.pack(anchor="w")
+        ttk.Button(fb, text="Send JSON file to device", command=self.load_file).pack(side="left")
+        ttk.Button(fb, text="Save device config to file", command=self.save_file).pack(side="left", padx=8)
+        ttk.Button(fb, text="Factory reset", command=self.factory_reset).pack(side="left", padx=(24, 0))
+
         card = ttk.Frame(parent, style="Card.TFrame", padding=16)
         card.pack(fill="x")
         self.u = {"check_url": tk.StringVar(value=self.upd_cfg["check_url"]),
@@ -874,6 +890,12 @@ class App:
 
     def show_config(self, c):
         self.config = c
+        if "led_map" in c:
+            for v, p in zip(self.lm, c["led_map"]):
+                v.set(str(p + 1))
+            self.lm_note.configure(text="")
+        else:
+            self.lm_note.configure(text="This firmware has no LED order setting (needs 0.3.1 or later).")
         self.has_goal = "goal" in c
         if self.has_goal:
             D = self.d
@@ -975,6 +997,25 @@ class App:
                     "ack": {"edge": g["edge"].get(), "ir_active_low": g["low"].get(),
                             "debounce_ms": max(10, min(2000, deb)), "clears": g["clears"].get()}},
                    "LED and acknowledge settings saved")
+
+    def save_led_map(self):
+        try:
+            m = [int(v.get()) - 1 for v in self.lm]
+        except ValueError:
+            return
+        if sorted(m) != [0, 1, 2, 3]:
+            messagebox.showerror("Check the LED order", "Each LED number 1-4 must be used exactly once."); return
+        if self.config is not None and "led_map" not in self.config:
+            messagebox.showinfo("Not supported", "This firmware has no LED order setting. Flash firmware 0.3.1 or later."); return
+        self.apply({"led_map": m}, "LED order saved")
+
+    def cmd_identify(self, n):
+        if not self.need():
+            return
+        if self.config is not None and "led_map" not in self.config:
+            self.say("This firmware has no Flash command. Flash firmware 0.3.1 or later.", True); return
+        name = ["Drop", "Bell", "Bottle", "Trophy"][n]
+        self.w.run(self.dev.identify(n), lambda _r: self.say(f"{name} LED flashing white for 3 s."), self.fail)
 
     def cmd_trigger(self, rid):
         if self.need():
