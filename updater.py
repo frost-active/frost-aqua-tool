@@ -156,5 +156,18 @@ start "" "{target}"
 """
     with open(bat, "w", encoding="mbcs" if os.name == "nt" else "utf-8", newline="\r\n") as f:
         f.write(script.replace("\r\n", "\n"))
+    # The restarted .exe must not inherit this PyInstaller instance's environment, or it tries to load
+    # python3xx.dll from this instance's _MEI temp folder, which is deleted when this app exits.
+    mei = getattr(sys, "_MEIPASS", None)
+    env = {}
+    for k, v in os.environ.items():
+        if k.startswith(("_PYI_", "_MEI")):
+            continue
+        if mei and mei in v:
+            if k.upper() != "PATH":
+                continue                       # e.g. TCL_LIBRARY / TK_LIBRARY pointing into _MEI
+            v = os.pathsep.join(p for p in v.split(os.pathsep) if mei not in p)
+        env[k] = v
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     flags = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True, cwd=tmp)
+    subprocess.Popen(["cmd", "/c", bat], creationflags=flags, close_fds=True, cwd=tmp, env=env)
