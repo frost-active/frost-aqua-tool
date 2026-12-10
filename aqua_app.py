@@ -25,8 +25,8 @@ import aqua_tool as at
 import updater
 
 # Version and update source. The GitHub release workflow overwrites both lines when it builds the .exe.
-APP_VERSION = "1.0.0"
-UPDATE_REPO = "OWNER/REPO"
+APP_VERSION = "0.0.0"
+UPDATE_REPO = "frost-active/frost-aqua-tool"
 
 # ------------------------------------------------------------------ palette (FROST app colours)
 NAVY = "#041828"
@@ -429,6 +429,8 @@ class App:
         self.upd_path = updater.settings_path()
         self.upd_cfg = updater.load_settings(self.upd_path, {
             "check_url": updater.default_check_url(UPDATE_REPO), "build_url": "", "auto_check": True})
+        if not self.upd_cfg.get("check_url"):          # an empty saved link falls back to this repo
+            self.upd_cfg["check_url"] = updater.default_check_url(UPDATE_REPO)
         tab_u = ttk.Frame(self.nb, padding=10)
         self.build_updates(tab_u)
 
