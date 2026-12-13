@@ -1,0 +1,41 @@
+menu "FROST Aqua board"
+    config AQ_BOARD_REV
+        int "Board revision"
+        default 1
+    config AQ_LED_GPIO
+        int "WS2812B data GPIO (strapping pin on C3: needs a pull-up)"
+        default 8
+    config AQ_LED_COUNT
+        int "Number of WS2812B LEDs on the chain"
+        default 4
+    config AQ_LED_POS_DROP
+        int "Chain position of the drop symbol"
+        default 3
+    config AQ_LED_POS_BELL
+        int "Chain position of the bell symbol"
+        default 2
+    config AQ_LED_POS_BOTTLE
+        int "Chain position of the bottle symbol"
+        default 0
+    config AQ_LED_POS_TROPHY
+        int "Chain position of the trophy symbol"
+        default 1
+    config AQ_LED_CURRENT_LIMIT_MA
+        int "LED current budget (mA, sum of all LEDs)"
+        default 120
+    config AQ_IR_GPIO
+        int "IR proximity sensor GPIO"
+        default 4
+    config AQ_IR_ACTIVE_LOW
+        bool "IR output is low when the bottle is present"
+        default y
+    config AQ_IR_DEBOUNCE_MS
+        int "IR debounce (ms)"
+        default 50
+    config AQ_SPK_GPIO
+        int "Speaker GPIO (LEDC PWM through a transistor)"
+        default 5
+    config AQ_SPK_MAX_DUTY_PCT
+        int "Speaker duty ceiling (% of period, 50 = loudest square wave)"
+        default 50
+endmenu
