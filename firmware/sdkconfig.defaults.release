@@ -1,0 +1,16 @@
+# FROST Aqua - PRODUCTION additions. Apply with:
+#   idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.release" build
+#
+# WARNING: secure boot and flash encryption burn eFuses on first boot and cannot
+# be undone. Try on sacrificial units first and follow the key ceremony.
+CONFIG_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_V2_ENABLED=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="keys/frost_aqua_signing_key.pem"
+CONFIG_SECURE_FLASH_ENC_ENABLED=y
+CONFIG_SECURE_FLASH_ENCRYPTION_MODE_RELEASE=y
+CONFIG_SECURE_UART_ROM_DL_MODE=y
+CONFIG_NVS_ENCRYPTION=y
+CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
+CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y

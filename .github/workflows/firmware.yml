@@ -1,0 +1,51 @@
+name: firmware
+
+on:
+  push:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["firmware/**", ".github/workflows/firmware.yml"]
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests (aqua_core on the host, ASan + UBSan)
+        run: |
+          cmake -S firmware/test/host -B build/host
+          cmake --build build/host
+          ctest --test-dir build/host --output-on-failure
+
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.3.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (ESP32-C3)
+        shell: bash
+        working-directory: firmware
+        run: |
+          . $IDF_PATH/export.sh
+          idf.py set-target esp32c3
+          idf.py build
+      - name: Size budget (app image <= 1050 KB, static DRAM <= 160 KB)
+        shell: bash
+        working-directory: firmware
+        run: |
+          . $IDF_PATH/export.sh
+          APP=$(stat -c %s build/frost_aqua.bin)
+          echo "app image: $APP bytes"
+          test "$APP" -le 1075200
+          # the IDF v5.3.1 image ships the legacy esp_idf_size (json); newer ones offer json2
+          python -m esp_idf_size --format json2 build/frost_aqua.map > size.json 2>/dev/null \
+            || python -m esp_idf_size --format json build/frost_aqua.map > size.json
+          python3 ../.github/scripts/check_dram.py size.json 163840
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frost-aqua-firmware
+          path: |
+            firmware/build/frost_aqua.bin
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
+            firmware/build/ota_data_initial.bin
