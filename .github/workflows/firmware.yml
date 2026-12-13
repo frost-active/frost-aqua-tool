@@ -37,8 +37,10 @@ jobs:
           APP=$(stat -c %s build/frost_aqua.bin)
           echo "app image: $APP bytes"
           test "$APP" -le 1075200
-          python -m esp_idf_size --format json2 build/frost_aqua.map > size.json
-          python3 -c "import json; d=json.load(open('size.json')); u=[x['used'] for x in d['layout'] if x['name']=='DRAM'][0]; print('static DRAM', u); assert u <= 160*1024, 'static DRAM over budget'"
+          # the IDF v5.3.1 image ships the legacy esp_idf_size (json); newer ones offer json2
+          python -m esp_idf_size --format json2 build/frost_aqua.map > size.json 2>/dev/null \
+            || python -m esp_idf_size --format json build/frost_aqua.map > size.json
+          python3 .github/scripts/check_dram.py size.json 163840
       - uses: actions/upload-artifact@v4
         with:
           name: frost-aqua-firmware
