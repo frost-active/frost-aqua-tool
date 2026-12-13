@@ -40,7 +40,7 @@ jobs:
           # the IDF v5.3.1 image ships the legacy esp_idf_size (json); newer ones offer json2
           python -m esp_idf_size --format json2 build/frost_aqua.map > size.json 2>/dev/null \
             || python -m esp_idf_size --format json build/frost_aqua.map > size.json
-          python3 .github/scripts/check_dram.py size.json 163840
+          python3 ../.github/scripts/check_dram.py size.json 163840
       - uses: actions/upload-artifact@v4
         with:
           name: frost-aqua-firmware
